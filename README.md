@@ -127,7 +127,9 @@ flutter run --dart-define=USE_FIREBASE=true  # Firestore
    firebase apps:sdkconfig android <appId> --out android/app/google-services.json
    ```
    재발급을 빠뜨리면 `google-services.json`에 `oauth_client`가 비어 `ApiException: 10`으로 실패합니다.
-7. **iOS**: Xcode에서 `Push Notifications`, `Background Modes → Remote notifications`, `Sign in with Apple` capability를 추가하고, `Info.plist`의 `CFBundleURLTypes`에 `GoogleService-Info.plist`의 `REVERSED_CLIENT_ID`를 넣으세요. `ios/Podfile`은 `flutter run`을 한 번 돌리면 생성되며, 생성 후 `platform :ios, '15.0'` 주석을 해제하고 `pod install` 합니다.
+7. **iOS**: Xcode에서 `Push Notifications`, `Background Modes → Remote notifications`, `Sign in with Apple` capability를 추가하고, `Info.plist`의 `CFBundleURLTypes`에 `GoogleService-Info.plist`의 `REVERSED_CLIENT_ID`를 넣으세요. 이 세 capability는 **유료 Apple Developer Program**이 있어야 붙습니다.
+
+   **CocoaPods와 Podfile은 쓰지 않습니다.** Flutter 3.44는 iOS 플러그인을 Swift Package Manager로 가져오므로 `ios/Podfile`이 생성되지 않습니다. 대신 `IPHONEOS_DEPLOYMENT_TARGET`이 **15.0 이상**이어야 합니다 — `firebase_core`가 iOS 15를 요구해서 13.0이면 빌드가 깨집니다.
 8. **APNs 키**: Apple Developer에서 `.p8` 키를 만들어 Firebase 클라우드 메시징에 업로드
 9. ✅ 보안 규칙 배포
    ```bash
