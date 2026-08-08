@@ -1,0 +1,24 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "teddys-trainers",
+          "appId": "1:1037080794304:android:f622a895b24d0fb225c925",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "teddys-trainers",
+          "configurations": {
+            "android": "1:1037080794304:android:f622a895b24d0fb225c925"
+          }
+        }
+      }
+    }
+  }
+}

@@ -5,16 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/app.dart';
 import 'core/env/app_config.dart';
 import 'core/notifications/fcm_service.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (AppConfig.useFirebase) {
-    // No `firebase_options.dart` yet — the native config files that
-    // `flutterfire configure` drops in are enough for Android and iOS. Switch
-    // to `DefaultFirebaseOptions.currentPlatform` once that file exists and web
-    // is in scope.
-    await Firebase.initializeApp();
+    // Only Android is registered so far, so `currentPlatform` throws on the
+    // other targets. Run `flutterfire configure` again to add one.
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     await registerBackgroundMessageHandler();
   }
 

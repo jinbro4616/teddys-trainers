@@ -43,3 +43,22 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase — `flutterfire configure` 산출물. 비밀키는 아니지만 저장소를
+# 공개할 예정이라 제외합니다. 받는 사람은 configure를 직접 돌리세요(README).
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
+/macos/Runner/GoogleService-Info.plist
+/lib/firebase_options.dart
+
+# 서비스 계정 키는 진짜 비밀키입니다. 절대 커밋 금지.
+*-firebase-adminsdk-*.json
+serviceAccountKey.json
+
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# tool/seed_gyms.mjs 를 돌릴 때 생기는 것들
+node_modules/
+package-lock.json

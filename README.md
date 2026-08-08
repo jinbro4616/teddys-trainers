@@ -90,34 +90,59 @@ flutter run --dart-define=USE_FIREBASE=true  # Firestore
 
 ## Firebase 연결하기
 
-아직 프로젝트가 없으므로 아래 절차가 필요합니다. **앱 ID는 이미 `kr.teddystrainers.app`으로 변경**되어 있으니 콘솔에도 이 값을 등록하세요.
+프로젝트 **`teddys-trainers`**가 연결되어 있습니다. 현재 등록된 플랫폼은 **Android뿐**이고, Firestore는 `asia-northeast3`, 로그인은 Google만 켜져 있습니다.
 
-1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트 생성
-2. **Firestore Database 만들기** → 프로덕션 모드 → 위치 **`asia-northeast3`(서울)**
+> **클론한 뒤 처음 빌드한다면 4~5번을 직접 돌려야 합니다.** `google-services.json`과 `lib/firebase_options.dart`는 저장소 공개를 전제로 `.gitignore`에 넣어두었습니다. 없으면 Gradle이 google-services 플러그인 단계에서 실패합니다.
+
+1. ✅ [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트 생성
+2. ✅ **Firestore Database 만들기** → 프로덕션 모드 → 위치 **`asia-northeast3`(서울)**
    ※ 리전은 이후 변경 불가
-3. **Authentication → Sign-in method**에서 **Google**, **Apple** 사용 설정
+3. ✅ **Authentication → Sign-in method**에서 **Google** 사용 설정
+   (Apple은 유료 Apple Developer Program이 필요해 보류 — 심사 제출 전에는 필수)
 4. CLI 준비
    ```bash
    npm install -g firebase-tools
    firebase login
    dart pub global activate flutterfire_cli
    ```
-5. 프로젝트 루트에서
+5. ✅ 프로젝트 루트에서
    ```bash
-   flutterfire configure --project=<프로젝트ID> --platforms=android,ios
+   flutterfire configure --project=teddys-trainers --platforms=android
    ```
-6. **Android SHA 등록 (Google 로그인 필수)**
+   iOS를 추가할 때 `--platforms=android,ios`로 다시 돌리면 됩니다.
+6. ✅ **Android SHA 등록 (Google 로그인 필수)**
    ```bash
    cd android && ./gradlew signingReport
    ```
-   SHA-1/SHA-256을 콘솔에 추가한 뒤 `google-services.json`을 **다시 받아 교체**하세요. 빠뜨리면 `ApiException: 10`으로 실패합니다.
+   `~/.android/debug.keystore`가 없으면 `Error: Missing keystore`만 나오므로 먼저 만드세요.
+   ```bash
+   keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+     -storepass android -keypass android -alias androiddebugkey \
+     -keyalg RSA -keysize 2048 -validity 10000 \
+     -dname "CN=Android Debug,O=Android,C=US"
+   ```
+   등록과 재발급은 콘솔 없이 CLI로 됩니다.
+   ```bash
+   firebase apps:android:sha:create <appId> <SHA-1>
+   firebase apps:sdkconfig android <appId> --out android/app/google-services.json
+   ```
+   재발급을 빠뜨리면 `google-services.json`에 `oauth_client`가 비어 `ApiException: 10`으로 실패합니다.
 7. **iOS**: Xcode에서 `Push Notifications`, `Background Modes → Remote notifications`, `Sign in with Apple` capability를 추가하고, `Info.plist`의 `CFBundleURLTypes`에 `GoogleService-Info.plist`의 `REVERSED_CLIENT_ID`를 넣으세요. `ios/Podfile`은 `flutter run`을 한 번 돌리면 생성되며, 생성 후 `platform :ios, '15.0'` 주석을 해제하고 `pod install` 합니다.
 8. **APNs 키**: Apple Developer에서 `.p8` 키를 만들어 Firebase 클라우드 메시징에 업로드
-9. 보안 규칙 배포
+9. ✅ 보안 규칙 배포
    ```bash
    firebase deploy --only firestore:rules
    ```
-10. 더미 센터 2개를 콘솔에 입력 (`InMemoryBackend.seedGyms()`의 값과 동일하게 맞추면 됩니다)
+   인덱스는 필요 없습니다 — 예약 조회 쿼리가 모두 등호 필터라 단일 필드 인덱스로 처리됩니다.
+10. ✅ 더미 센터 2개를 `gyms` 컬렉션에 입력
+    규칙이 `gyms` 쓰기를 전면 금지하므로 앱으로는 넣을 수 없습니다. 콘솔에서 손으로 넣거나,
+    서비스 계정 키로 `tool/seed_gyms.mjs`를 돌리세요. 값은 `InMemoryBackend.seedGyms()`와 같습니다.
+    ```bash
+    npm install firebase-admin
+    node tool/seed_gyms.mjs ~/Downloads/<프로젝트>-firebase-adminsdk-*.json
+    ```
+    서비스 계정 키는 **진짜 비밀키**입니다. 콘솔 → 프로젝트 설정 → 서비스 계정에서 발급하고,
+    저장소에 넣지 마세요(`.gitignore`에 패턴을 걸어뒀습니다).
 
 ## 주의: 프로젝트 위치
 

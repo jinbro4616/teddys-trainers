@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../firebase_options.dart';
 import '../env/app_config.dart';
 
 /// Class-reminder pushes, receive side only.
@@ -23,7 +24,7 @@ final FlutterLocalNotificationsPlugin _localNotifications =
 /// app's state and re-initialises Firebase itself.
 @pragma('vm:entry-point')
 Future<void> _onBackgroundMessage(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   debugPrint('[FCM] background message: ${message.messageId}');
 }
 
