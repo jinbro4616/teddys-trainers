@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// Draft rules for the booking model.
+//
+// KNOWN LIMIT — read before relying on these:
+// Rules cannot safely enforce the 25-seat cap or the class-count decrement.
+// A rule's get() is outside the transaction's isolation, and a rule cannot see
+// the other writes in the same commit, so it cannot verify that an increment of
+// `reservedCount` came with a matching reservation, nor that a decrement of
+// `usedCount` came with a cancellation. What is below raises the cost of abuse
+// (ownership, ±1 deltas, immutable capacity) but the real fix is moving reserve
+// and cancel into Callable Cloud Functions and forbidding client writes to
+// `memberships` and `sessions` entirely.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(fields);
+    }
+
+    // Gyms are managed from the console. Members read only.
+    match /gyms/{gymId} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      // Seat counters. Members may only nudge the count by one in either
+      // direction, and may never touch the snapshotted capacity.
+      match /sessions/{sessionId} {
+        allow read: if signedIn();
+
+        allow create: if signedIn()
+          && request.resource.data.reservedCount == 1
+          && request.resource.data.dateKey is string
+          && request.resource.data.capacity is int;
+
+        allow update: if signedIn()
+          && changedOnly(['reservedCount'])
+          && request.resource.data.reservedCount >= 0
+          && request.resource.data.reservedCount <=
+             resource.data.reservedCount + 1
+          && request.resource.data.reservedCount >=
+             resource.data.reservedCount - 1
+          && request.resource.data.reservedCount <= resource.data.capacity;
+
+        allow delete: if false;
+      }
+    }
+
+    // Member profile and passes.
+    match /users/{userId} {
+      allow read, create, update: if isOwner(userId);
+      allow delete: if isOwner(userId);
+
+      match /memberships/{gymId} {
+        allow read: if isOwner(userId);
+
+        // Registering a gym always starts an unused pass.
+        allow create: if isOwner(userId)
+          && request.resource.data.gymId == gymId
+          && (
+            (request.resource.data.type == 'count'
+              && request.resource.data.usedCount == 0
+              && request.resource.data.totalCount > 0)
+            || request.resource.data.type == 'period'
+          );
+
+        // Booking and cancelling move usedCount by exactly one, and nothing
+        // else on the document may change.
+        allow update: if isOwner(userId)
+          && changedOnly(['usedCount'])
+          && request.resource.data.usedCount >= 0
+          && request.resource.data.usedCount <= resource.data.totalCount
+          && (
+            request.resource.data.usedCount == resource.data.usedCount + 1
+            || request.resource.data.usedCount == resource.data.usedCount - 1
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // Bookings.
+    match /reservations/{reservationId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+
+      // The id is deterministic and starts with the owner's uid. Checking that
+      // stops a forged id from taking a seat under someone else's name.
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && reservationId.matches('^' + request.auth.uid + '_.*')
+        && request.resource.data.status == 'reserved'
+        // Blocks winding the device clock back to book a class that has passed.
+        && request.time < request.resource.data.startAt;
+
+      // Only ever a cancellation.
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && changedOnly(['status', 'cancelledAt'])
+        && request.resource.data.status == 'cancelled';
+
+      allow delete: if false;
+    }
+  }
+}
