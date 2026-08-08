@@ -1,5 +1,5 @@
 name: teddys_trainers
-description: "A new Flutter project."
+description: "크로스핏 박스 회원용 앱 — 센터 등록, 수강권 확인, 수업 예약."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
