@@ -9,6 +9,7 @@ import '../../membership/presentation/membership_providers.dart';
 import '../domain/class_session.dart';
 import '../domain/session_generator.dart';
 import 'reservation_providers.dart';
+import 'widgets/ai_booking_sheet.dart';
 import 'widgets/date_strip.dart';
 import 'widgets/session_card.dart';
 
@@ -38,6 +39,13 @@ class ReservationScreen extends ConsumerWidget {
             onPressed: () => _pickDate(context, ref, selectedDate),
           ),
         ],
+      ),
+      // Booking several slots by hand means scrubbing the date strip once per
+      // class; this is the shortcut for members whose week is a fixed pattern.
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => showAiBookingSheet(context, gymId: gymId),
+        icon: const Icon(Icons.auto_awesome),
+        label: const Text('말로 예약'),
       ),
       body: Column(
         children: [
@@ -190,7 +198,8 @@ class _SessionList extends StatelessWidget {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      // Bottom inset clears the extended FAB so the last card stays tappable.
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       itemCount: sessions.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {

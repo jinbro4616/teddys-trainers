@@ -36,6 +36,9 @@ lib/
 ├── data/         인메모리 백엔드, Firestore 매퍼
 └── features/     auth · gym · membership · home · reservation
                   각 feature는 domain / data / presentation 3레이어
+
+functions/        parseBooking Callable Function (TypeScript).
+                  Anthropic API 키가 존재하는 유일한 곳.
 ```
 
 의존 방향은 `presentation → domain ← data`. **`domain`은 Flutter도 Firebase도 import하지 않습니다** —
@@ -67,6 +70,10 @@ lib/
 
 **취소 시 횟수 복구는 수강권 종류가 아니라 예약 문서의 `countConsumed` 스냅샷으로 판단합니다.**
 예약과 취소 사이에 수강권을 바꿔도 쓰지 않은 횟수가 복구되면 안 되기 때문입니다.
+
+**`parseBooking`의 출력 스키마에 자유 텍스트 필드를 추가하지 마세요.** 응답은 슬롯 목록과 `ok`/`no_match`/`ambiguous`/`out_of_scope` enum뿐이고, 사용자에게 보일 문구는 앱이 만듭니다. 이 스키마가 "훔친 엔드포인트를 무료 LLM으로 쓰는 것"을 막는 유일한 구조적 방어이고, `reply` 같은 문자열 필드 하나가 그 방어를 통째로 무력화합니다. 안내 문구를 늘려야 하면 enum 케이스를 늘리세요.
+
+**AI는 제안만 하고 판정은 하지 않습니다.** 파서가 돌려준 슬롯은 `buildAiBookingPlan`이 후보로 바꾸고, 실제 허용 여부는 언제나 `ReservationRules`와 트랜잭션이 정합니다. 미리보기의 잔여 좌석은 참고값이라 이걸 근거로 예약을 확정하지 마세요.
 
 **시간은 KST 고정 +9 오프셋** (`core/time/kst.dart`, 한국은 서머타임 없음 → `timezone` 패키지 미사용).
 Firestore에는 항상 UTC 저장, 표시할 때만 KST 변환, `dateKey`(yyyyMMdd)는 항상 KST 기준.

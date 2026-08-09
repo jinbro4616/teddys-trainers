@@ -59,6 +59,5 @@ serviceAccountKey.json
 firebase-debug.log
 firestore-debug.log
 
-# tool/seed_gyms.mjs 를 돌릴 때 생기는 것들
+# npm 산출물. functions/package-lock.json 은 배포 재현성을 위해 커밋합니다.
 node_modules/
-package-lock.json

@@ -47,6 +47,22 @@ class ReservationNotFoundException extends AppException {
   const ReservationNotFoundException() : super('예약 내역을 찾을 수 없습니다.');
 }
 
+// --- Booking by voice -------------------------------------------------------
+
+/// The parser is unreachable — the Cloud Function is not deployed, offline, or
+/// erroring. The rest of the booking screen keeps working without it.
+class BookingParserUnavailableException extends AppException {
+  const BookingParserUnavailableException()
+      : super('말로 예약하기를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+}
+
+/// Per-member daily cap, enforced server-side so a stolen endpoint cannot be
+/// used as a free language model.
+class BookingQuotaExceededException extends AppException {
+  const BookingQuotaExceededException()
+      : super('오늘은 말로 예약하기를 더 사용할 수 없습니다.');
+}
+
 // --- Auth -------------------------------------------------------------------
 
 class AuthCancelledException extends AppException {

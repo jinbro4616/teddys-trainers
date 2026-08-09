@@ -88,6 +88,48 @@ flutter run --dart-define=USE_FIREBASE=true  # Firestore
 
 한국은 서머타임이 없어 `core/time/kst.dart`가 고정 +9 오프셋으로 처리하고 `timezone` 패키지를 쓰지 않습니다. Firestore에는 항상 UTC로 저장하고 표시할 때만 KST로 변환합니다. `dateKey`(yyyyMMdd)는 항상 KST 기준입니다.
 
+## 말로 예약하기
+
+예약 화면의 **말로 예약** 버튼은 "다음 주 월수금 저녁 7시" 같은 문장을 슬롯 후보로 바꿔 확인 화면에 올립니다. 예약 자체는 기존 경로 그대로 `ReservationRules` → 트랜잭션을 탑니다. **모델은 제안만 하고 판정에는 관여하지 않습니다.**
+
+```
+문장 → BookingParser → buildAiBookingPlan → 확인 화면 → reserve() → 결과
+                        (순수 함수, 미리보기)            (기존 트랜잭션)
+```
+
+파서는 리포지토리와 같은 방식으로 갈립니다.
+
+| 모드 | 구현 |
+|---|---|
+| 기본(인메모리) | `StubBookingParser` — 기기 안에서 도는 작은 한국어 파서. Firebase도 과금도 없이 흐름 전체가 돌고, 위젯 테스트도 이걸로 돕니다 |
+| `USE_FIREBASE=true` | `FunctionsBookingParser` — `parseBooking` Callable Function 호출 |
+
+미리보기가 보여주는 잔여 좌석은 **참고값**입니다. 스트림에서 읽은 값이라 트랜잭션이 도는 시점엔 이미 낡았을 수 있고, 최종 판정은 언제나 `ReservationRules`가 합니다.
+
+### 남용을 막는 다섯 겹
+
+Callable 엔드포인트는 로그인만 하면 누구나 부를 수 있습니다. 가입은 30초면 되므로 **인증은 방어가 아닙니다.** 무료 LLM 프록시로 쓰이지 않도록 이렇게 막습니다.
+
+1. **출력에 자유 텍스트가 없습니다.** 응답은 슬롯 목록 + `ok`/`no_match`/`ambiguous`/`out_of_scope` 4지선다뿐이고, 안내 문구는 앱이 렌더링합니다. 모델이 산문을 꺼낼 통로가 구조적으로 없습니다.
+2. **해당 센터 수강권 보유자만** 호출할 수 있습니다. 가입만 한 계정은 `permission-denied`.
+3. **1인 1일 20회 쿼터.** `users/{uid}/aiUsage/{yyyyMMdd}`에 트랜잭션으로 기록하고, 모델 호출 **전에** 차감합니다 — 그래야 실패를 무한 재시도로 쓸 수 없습니다.
+4. **입력 200자 / 출력 600토큰 상한.** 1회 최대 비용이 산술적으로 고정됩니다.
+5. 모델이 없는 시간을 지어내면 **서버가 시간표와 대조해 걸러냅니다.**
+
+App Check(`enforceAppCheck`)는 `functions/src/index.ts`에 주석으로 준비돼 있습니다. Play Console / App Store Connect 등록이 끝나면 켜세요.
+
+### 배포
+
+Blaze(종량제) 요금제와 [Anthropic API 키](https://console.anthropic.com)가 필요합니다.
+
+```bash
+cd functions && npm install
+firebase functions:secrets:set ANTHROPIC_API_KEY
+firebase deploy --only functions
+```
+
+모델은 `claude-opus-5`, effort는 `low`입니다. 시간표는 센터마다 고정이라 시스템 프롬프트에 프롬프트 캐싱을 걸어뒀고, 같은 센터의 두 번째 요청부터 입력 비용이 크게 떨어집니다.
+
 ## Firebase 연결하기
 
 프로젝트 **`teddys-trainers`**가 연결되어 있습니다. 현재 등록된 플랫폼은 **Android뿐**이고, Firestore는 `asia-northeast3`, 로그인은 Google만 켜져 있습니다.
@@ -152,6 +194,7 @@ flutter run --dart-define=USE_FIREBASE=true  # Firestore
 
 ## 남은 작업
 
+- **`parseBooking` 배포** — 앱 쪽은 완성돼 있고 인메모리 파서로 동작합니다. 실제 모델을 붙이려면 Blaze 업그레이드 + API 키 등록 + `firebase deploy --only functions`가 남았습니다.
 - **카카오 로그인** — Firebase Auth에 Kakao 제공자가 없어 Cloud Functions의 Custom Token 발급이 선행되어야 합니다. 현재는 버튼만 노출하고 "지원되지 않습니다"로 안내하며, 착수 시 `AuthRepository.signInWithKakao()` 한 곳만 채우면 됩니다.
 - **FCM 발송 서버** — 앱은 토큰 등록과 수신(포그라운드/백그라운드)만 구현되어 있습니다. 수업 시작 전에 실제로 알림을 보내려면 예약을 훑어 발송하는 Cloud Function이 필요합니다. FCM에는 클라이언트 예약 발송 기능이 없습니다.
 - **정원·차감의 서버 강제** — `firestore.rules`의 주석 참고. 규칙만으로는 완전히 막을 수 없어, 최종적으로는 `reserve`/`cancel`을 Callable Function으로 옮기고 클라이언트의 `memberships`·`sessions` 쓰기를 금지해야 합니다.

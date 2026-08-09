@@ -86,6 +86,14 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+
+      // The 말로 예약하기 daily counter. Written only by the parseBooking
+      // Function through the Admin SDK, which bypasses these rules. A member
+      // who could reset their own counter would have no quota at all, so this
+      // stays shut even though the parent document is theirs.
+      match /aiUsage/{dateKey} {
+        allow read, write: if false;
+      }
     }
 
     // Bookings.

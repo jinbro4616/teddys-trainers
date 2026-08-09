@@ -111,6 +111,73 @@ void main() {
     expect(find.text('잔여 24 / 25'), findsOneWidget);
     expect(find.text('9회 남음'), findsWidgets);
   });
+
+  testWidgets('말로 예약하면 확인을 거쳐 예약된다', (tester) async {
+    await pumpApp(tester);
+    await signIn(tester);
+
+    await tester.tap(find.byKey(HomeScreen.addGymButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('크로스핏 강남 박스'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10회 횟수권'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('크로스핏 강남 박스').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(GymDetailKeys.reserve));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('말로 예약'));
+    await tester.pumpAndSettle();
+
+    // Tomorrow's 06:00 is always ahead of now, so the clock cannot flake this.
+    await tester.enterText(find.byType(TextField), '내일 아침 6시');
+    await tester.pump();
+    await tester.tap(find.text('확인하기'));
+    await tester.pumpAndSettle();
+
+    // Nothing is booked yet — the member confirms first.
+    expect(find.text('이렇게 예약할까요?'), findsOneWidget);
+    expect(find.text('9회 남음'), findsNothing);
+
+    await tester.tap(find.text('1건 예약하기'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 750));
+
+    expect(find.text('이렇게 예약할까요?'), findsNothing, reason: '시트는 닫혀야 합니다');
+    expect(find.textContaining('1건 예약이 완료되었습니다'), findsOneWidget);
+    expect(find.text('9회 남음'), findsWidgets);
+  });
+
+  testWidgets('알아듣지 못한 문장은 예약하지 않고 되묻는다', (tester) async {
+    await pumpApp(tester);
+    await signIn(tester);
+
+    await tester.tap(find.byKey(HomeScreen.addGymButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('크로스핏 강남 박스'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10회 횟수권'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('크로스핏 강남 박스').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(GymDetailKeys.reserve));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('말로 예약'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '파이썬으로 정렬 코드 짜줘');
+    await tester.pump();
+    await tester.tap(find.text('확인하기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이렇게 예약할까요?'), findsNothing);
+    expect(find.textContaining('구체적으로'), findsOneWidget);
+    expect(find.text('10회 남음'), findsWidgets, reason: '횟수가 줄면 안 됩니다');
+  });
 }
 
 /// Mirrors the key declared on the detail screen so the test reads clearly.
